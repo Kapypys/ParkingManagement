@@ -8,5 +8,16 @@ public class ParkingSpot
     public Tariff Tariff { get; set; } = new StandardTariff();
     public bool IsOccupied { get; set; }
 
-    public string GetDescription() => $"{Id} ({Zone}) | {AllowedType} | {Tariff.Name} ({Tariff.RatePerHour}rub/h)";
+    public string GetVehicleTypeName()
+    {
+        return AllowedType switch
+        {
+            VehicleType.Motorcycle => "Мотоцикл",
+            VehicleType.Car => "Легковой",
+            VehicleType.Truck => "Грузовик",
+            _ => "Неизвестно"
+        };
+    }
+
+    public string GetDescription() => $"{Id} ({Zone}) | {GetVehicleTypeName()} | {Tariff.Name} ({Tariff.RatePerHour}rub/h)";
 }

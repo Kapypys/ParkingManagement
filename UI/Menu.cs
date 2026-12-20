@@ -21,10 +21,10 @@ public class Menu
             {
                 Console.Clear();
             }
-            catch (IOException)
+            catch (Exception exception) when (exception is IOException or InvalidOperationException)
             {
-                // Allow the menu to run in terminals that do not provide a clearable console.
             }
+
             WriteColor("=== СИСТЕМА УПРАВЛЕНИЯ ПАРКОВКОЙ ===", ConsoleColor.Cyan);
             Console.WriteLine("1. Регистрация въезда автомобиля");
             Console.WriteLine("2. Регистрация выезда автомобиля");
@@ -47,31 +47,81 @@ public class Menu
                     else
                         WriteColor(msgIn, ConsoleColor.Red);
                     break;
+
                 case "2":
-                    var plateOut = ReadLicensePlate("Введите государственный номер автомобиля для выезда: ");
-                    if (_service.ExitVehicle(plateOut, out string msgOut))
-                        WriteColor(msgOut, ConsoleColor.Green);
+                    var activeRecords = _service.GetActiveRecords();
+                    if (activeRecords.Count == 0)
+                    {
+                        WriteColor("На парковке нет автомобилей.", ConsoleColor.Yellow);
+                    }
                     else
-                        WriteColor(msgOut, ConsoleColor.Red);
+                    {
+                        WriteColor("Автомобили на парковке:", ConsoleColor.Cyan);
+                        Console.WriteLine("№ | Номер | Тип | Место | Время въезда");
+                        Console.WriteLine(new string('-', 60));
+                        for (int i = 0; i < activeRecords.Count; i++)
+                        {
+                            var r = activeRecords[i];
+                            Console.WriteLine($"{i + 1}. {r.LicensePlate,-10} | {r.GetVehicleTypeName(),-10} | {r.SpotId,-5} | {r.EntryTime:HH:mm dd.MM.yyyy}");
+                        }
+
+                        Console.Write("\nВведите номер автомобиля для выезда (или 0 для отмены): ");
+                        if (int.TryParse(Console.ReadLine(), out int selectedIndex) &&
+                            selectedIndex > 0 && selectedIndex <= activeRecords.Count)
+                        {
+                            var selectedRecord = activeRecords[selectedIndex - 1];
+                            if (_service.ExitVehicle(selectedRecord.LicensePlate, out string msgOut))
+                                WriteColor(msgOut, ConsoleColor.Green);
+                            else
+                                WriteColor(msgOut, ConsoleColor.Red);
+                        }
+                        else
+                        {
+                            WriteColor("Операция отменена.", ConsoleColor.Yellow);
+                        }
+                    }
                     break;
+
                 case "3":
-                    var typeSearch = ReadVehicleType("Тип транспортного средства для поиска мест:");
-                    var spots = _service.GetAvailableSpots(typeSearch);
-                    if (spots.Count == 0)
-                        WriteColor("Свободных мест для данного типа транспорта нет.", ConsoleColor.Yellow);
-                    else
-                        foreach (var spot in spots)
-                            Console.WriteLine($"- {spot.GetDescription()}");
+                    var allSpots = _service.GetAllSpots();
+                    WriteColor("Все парковочные места:", ConsoleColor.Cyan);
+                    Console.WriteLine("Место | Зона | Тип транспорта | Тариф | Статус");
+                    Console.WriteLine(new string('-', 70));
+                    foreach (var spot in allSpots)
+                    {
+                        var status = spot.IsOccupied ? "ЗАНЯТО" : "СВОБОДНО";
+                        var statusColor = spot.IsOccupied ? ConsoleColor.Red : ConsoleColor.Green;
+                        Console.Write($"- {spot.Id,-5} | {spot.Zone,-4} | {spot.GetVehicleTypeName(),-12} | {spot.Tariff.Name,-10} ({spot.Tariff.RatePerHour}rub/h) | ");
+                        Console.ForegroundColor = statusColor;
+                        Console.WriteLine(status);
+                        Console.ResetColor();
+                    }
+
+                    var freeSpots = allSpots.Count(s => !s.IsOccupied);
+                    Console.WriteLine($"\nВсего мест: {allSpots.Count}, Свободно: {freeSpots}, Занято: {allSpots.Count - freeSpots}");
                     break;
+
                 case "4":
                     var searchPlate = ReadLicensePlate("Введите номер для поиска (часть или полностью): ");
                     var records = _service.SearchRecords(searchPlate);
                     if (records.Count == 0)
+                    {
                         WriteColor("Записи не найдены.", ConsoleColor.Yellow);
+                    }
                     else
-                        foreach (var r in records)
-                            Console.WriteLine($"[{r.GetStatus()}] Номер: {r.LicensePlate,-10} | Место: {r.SpotId,-5} | Въезд: {r.EntryTime:HH:mm dd.MM} | Длит: {r.GetDuration()} | Стоимость: {r.TotalCost:C}");
+                    {
+                        WriteColor($"Найдено записей: {records.Count}", ConsoleColor.Cyan);
+                        Console.WriteLine("№ | Номер | Тип | Место | Въезд | Выезд | Длительность | Стоимость | Статус");
+                        Console.WriteLine(new string('-', 100));
+                        for (int i = 0; i < records.Count; i++)
+                        {
+                            var r = records[i];
+                            var exitTime = r.ExitTime?.ToString("HH:mm dd.MM") ?? "-";
+                            Console.WriteLine($"{i + 1}. {r.LicensePlate,-10} | {r.GetVehicleTypeName(),-10} | {r.SpotId,-5} | {r.EntryTime:HH:mm dd.MM} | {exitTime} | {r.GetDuration()} | {r.TotalCost:C} | {r.GetStatus()}");
+                        }
+                    }
                     break;
+
                 case "5":
                     WriteColor(_service.GenerateReport(), ConsoleColor.Magenta);
                     Console.Write("Экспортировать отчёт в CSV? (y/n): ");
@@ -82,10 +132,12 @@ public class Menu
                         WriteColor($"Отчёт успешно сохранён: {path}", ConsoleColor.Green);
                     }
                     break;
+
                 case "6":
                     exit = true;
                     WriteColor("Завершение работы. До свидания!", ConsoleColor.Cyan);
                     break;
+
                 default:
                     WriteColor("Ошибка: неверный выбор. Попробуйте снова.", ConsoleColor.Red);
                     break;
@@ -100,7 +152,6 @@ public class Menu
                 }
                 catch (Exception exception) when (exception is IOException or InvalidOperationException)
                 {
-                    // Non-interactive terminal hosts may not expose a readable console key stream.
                     break;
                 }
             }

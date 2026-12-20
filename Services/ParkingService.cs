@@ -34,6 +34,7 @@ public class ParkingService : IParkingService
         {
             LicensePlate = licensePlate,
             SpotId = spot.Id,
+            VehicleType = type,
             EntryTime = DateTime.Now
         };
         _data.Records.Add(record);
@@ -67,6 +68,16 @@ public class ParkingService : IParkingService
         return _data.Spots.Where(s => s.AllowedType == type && !s.IsOccupied).ToList();
     }
 
+    public List<ParkingSpot> GetAllSpots()
+    {
+        return _data.Spots.ToList();
+    }
+
+    public List<ParkingRecord> GetActiveRecords()
+    {
+        return _data.Records.Where(r => !r.IsCompleted).ToList();
+    }
+
     public List<ParkingRecord> SearchRecords(string licensePlate)
     {
         return _data.Records
@@ -94,10 +105,10 @@ public class ParkingService : IParkingService
 
     public void ExportReportToCsv(string filePath)
     {
-        var lines = new List<string> { "ID;Номер;Место;Въезд;Выезд;Длительность;Стоимость;Статус" };
+        var lines = new List<string> { "ID;Номер;Тип;Место;Въезд;Выезд;Длительность;Стоимость;Статус" };
         foreach (var r in _data.Records)
         {
-            lines.Add($"{r.Id};{r.LicensePlate};{r.SpotId};{r.EntryTime:yyyy-MM-dd HH:mm};{r.ExitTime?.ToString("yyyy-MM-dd HH:mm") ?? "-"};{r.GetDuration()};{r.TotalCost};{r.GetStatus()}");
+            lines.Add($"{r.Id};{r.LicensePlate};{r.GetVehicleTypeName()};{r.SpotId};{r.EntryTime:yyyy-MM-dd HH:mm};{r.ExitTime?.ToString("yyyy-MM-dd HH:mm") ?? "-"};{r.GetDuration()};{r.TotalCost};{r.GetStatus()}");
         }
         File.WriteAllLines(filePath, lines, System.Text.Encoding.UTF8);
     }
