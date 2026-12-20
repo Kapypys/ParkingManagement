@@ -17,7 +17,14 @@ public class Menu
         bool exit = false;
         while (!exit)
         {
-            Console.Clear();
+            try
+            {
+                Console.Clear();
+            }
+            catch (IOException)
+            {
+                // Allow the menu to run in terminals that do not provide a clearable console.
+            }
             WriteColor("=== СИСТЕМА УПРАВЛЕНИЯ ПАРКОВКОЙ ===", ConsoleColor.Cyan);
             Console.WriteLine("1. Регистрация въезда автомобиля");
             Console.WriteLine("2. Регистрация выезда автомобиля");
@@ -87,7 +94,15 @@ public class Menu
             if (!exit)
             {
                 Console.WriteLine("\nНажмите любую клавишу для продолжения...");
-                Console.ReadKey();
+                try
+                {
+                    Console.ReadKey();
+                }
+                catch (Exception exception) when (exception is IOException or InvalidOperationException)
+                {
+                    // Non-interactive terminal hosts may not expose a readable console key stream.
+                    break;
+                }
             }
         }
     }
